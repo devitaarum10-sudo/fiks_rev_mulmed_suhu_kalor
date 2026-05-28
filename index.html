@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laboratorium Kalor Digital</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+        body {
+          box-sizing: border-box;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght=400;600;700&display=swap');
+        
+        * {
+            font-family: 'Quicksand', sans-serif;
+        }
+
+        .active-btn { 
+            transform: scale(1.05);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Animasi flicker api yang stabil di tengah */
+        @keyframes flame-flicker {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            25% { transform: translateY(-2px) scale(1.08, 0.95); opacity: 1; }
+            50% { transform: translateY(-4px) scale(1.12, 0.9); opacity: 0.95; }
+            75% { transform: translateY(-1px) scale(1.03, 1); opacity: 0.85; }
+        }
+        
+        .flame-low { animation: flame-flicker 1.2s infinite ease-in-out; }
+        .flame-medium { animation: flame-flicker 0.7s infinite ease-in-out; }
+        .flame-high { animation: flame-flicker 0.4s infinite ease-in-out; }
+
+        @keyframes bubble-rise {
+            0% { transform: translateY(0) scale(0); opacity: 0; }
+            20% { opacity: 0.6; }
+            100% { transform: translateY(-100px) scale(1); opacity: 0; }
+        }
+        .bubble { animation: bubble-rise 1.5s infinite ease-in; }
+
+        @keyframes smoke-rise {
+            0% { transform: translateY(0) translateX(0) scale(0.8); opacity: 0; }
+            50% { transform: translateY(-40px) translateX(5px) scale(1.2); opacity: 0.4; }
+            100% { transform: translateY(-80px) translateX(-5px) scale(1.5); opacity: 0; }
+        }
+        .smoke { animation: smoke-rise 2s infinite ease-out; }
+
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(239, 68, 68, 0.6); }
+        }
+        .heating-glow { animation: glow-pulse 1.5s infinite; }
+
+        .thermometer-mercury { transition: height 0.2s linear; }
+        .object-transition { transition: fill 0.5s ease, stroke 0.5s ease; }
+    </style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-slate-50 to-blue-50">
+  <div class="h-full w-full overflow-auto">
+   <div class="max-w-7xl mx-auto p-4 md:p-8">
+    
+    <header class="text-center mb-8">
+     <h1 id="main-title" class="text-4xl md:text-5xl font-bold text-slate-800 mb-2">Simulasi Suhu dan Kalor</h1>
+     <p id="subtitle" class="text-slate-600 text-lg">Mempelajari Hubungan Energi Kalor terhadap Perubahan Suhu</p>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+     
+     <div class="space-y-6">
+      <div class="bg-white p-6 rounded-3xl shadow-xl border border-slate-200">
+       <h2 id="config-label" class="font-bold text-slate-700 mb-4 uppercase text-xs tracking-widest">⚙️ Konfigurasi</h2>
+       <div class="mb-6"><label id="material-label" class="text-xs font-black text-slate-500 block mb-3 uppercase">Pilih Material</label>
+        <div class="grid grid-cols-2 gap-2">
+         <button onclick="selectMaterial('logam')" id="btn-logam" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">🔩 Logam</button> 
+         <button onclick="selectMaterial('air')" id="btn-air" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">💧 Air</button> 
+         <button onclick="selectMaterial('minyak')" id="btn-minyak" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">🧴 Minyak</button> 
+         <button onclick="selectMaterial('kayu')" id="btn-kayu" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">🪵 Kayu</button> 
+         <button onclick="selectMaterial('pasir')" id="btn-pasir" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">⏳ Pasir</button> 
+         <button onclick="selectMaterial('kaca')" id="btn-kaca" class="mat-btn p-3 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold transition-all">💎 Kaca</button>
+        </div>
+       </div>
+       <div><label id="intensity-label" class="text-xs font-black text-slate-500 block mb-3 uppercase">Intensitas Api (Laju Q)</label>
+        <div class="space-y-2">
+         <button onclick="setPower('rendah')" id="p-rendah" class="pow-btn w-full p-3 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold text-left px-4 transition-all">🔥 Rendah (150 J/s)</button> 
+         <button onclick="setPower('sedang')" id="p-sedang" class="pow-btn w-full p-3 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold text-left px-4 transition-all">🔥🔥 Sedang (400 J/s)</button> 
+         <button onclick="setPower('tinggi')" id="p-tinggi" class="pow-btn w-full p-3 rounded-xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-sm font-bold text-left px-4 transition-all">🔥🔥🔥 Tinggi (800 J/s)</button>
+        </div>
+       </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-3xl shadow-xl border border-slate-200">
+       <h3 class="font-bold text-slate-700 mb-3 uppercase text-xs tracking-widest">📋 Info Material</h3>
+       <div id="material-info" class="text-sm space-y-2 text-slate-600">
+        <p class="font-semibold text-slate-700">Pilih material terlebih dahulu</p>
+       </div>
+      </div>
+     </div>
+     
+     <div class="space-y-6">
+      <div class="bg-white p-6 rounded-3xl shadow-xl border border-slate-200 relative overflow-hidden">
+       <h2 class="font-bold text-slate-700 mb-2 uppercase text-xs tracking-widest">🧪 Area Laboratorium</h2>
+       
+       <div class="flex items-center justify-center gap-6 relative" style="min-height: 290px;">
+        
+        <div class="relative flex flex-col items-center justify-end" style="width: 180px; height: 270px;">
+          <div class="w-full flex items-center justify-center relative" style="height: 210px; margin-bottom: 20px;">
+            <svg id="dynamic-simulation-svg" width="180" height="210" viewbox="0 0 220 250" class="mx-auto"></svg>
+            <div id="bubbles-container" class="absolute inset-0 pointer-events-none" style="margin-bottom: 25px;"></div>
+          </div>
+
+          <div id="flame-container" class="absolute left-1/2 -translate-x-1/2 opacity-0 transition-opacity duration-300 z-20 pointer-events-none" style="bottom: 24px;">
+           <svg width="70" height="55" viewbox="0 0 80 60" class="flame-low mx-auto">
+             <defs>
+              <lineargradient id="flameGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+               <stop offset="0%" style="stop-color:#FCD34D;stop-opacity:1" />
+               <stop offset="50%" style="stop-color:#F59E0B;stop-opacity:1" />
+               <stop offset="100%" style="stop-color:#EF4444;stop-opacity:1" />
+              </lineargradient>
+             </defs> 
+             <path d="M 40 60 Q 30 50 30 35 Q 30 20 35 10 Q 40 0 40 0 Q 40 0 45 10 Q 50 20 50 35 Q 50 50 40 60 Z" fill="url(#flameGradient)" opacity="0.9" /> 
+             <path d="M 40 50 Q 35 45 35 35 Q 35 25 40 15 Q 45 25 45 35 Q 45 45 40 50 Z" fill="#FEF08A" opacity="0.8" />
+           </svg>
+          </div>
+
+          <div class="w-36 h-7 bg-gradient-to-b from-slate-600 to-slate-800 rounded-lg shadow-md z-10 relative"></div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center">
+          <div class="text-base font-bold text-red-600 mb-1" id="temp-display">25°C</div>
+          <div class="w-6 h-44 bg-slate-200 rounded-full relative border-2 border-slate-300 overflow-hidden">
+           <div id="mercury" class="thermometer-mercury absolute bottom-0 w-full bg-gradient-to-t from-red-600 to-red-400 rounded-full" style="height: 10%;"></div>
+          </div>
+          <div class="w-8 h-8 bg-red-600 rounded-full -mt-1 border-2 border-slate-300 shadow-md"></div>
+        </div>
+
+       </div>
+       
+       <div class="mt-4 text-center space-y-3 border-t border-slate-100 pt-4">
+        <div>
+         <div id="status-indicator" class="inline-block px-4 py-2 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs">
+          ⏹️ Siap untuk memulai
+         </div>
+        </div>
+        
+        <div class="w-full flex flex-col gap-2">
+         <div class="flex gap-2">
+          <button onclick="startHeating()" id="start-btn" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-bold py-2.5 rounded-xl text-sm transition-all shadow-md"> ▶️ MULAI </button> 
+          <button onclick="stopHeating()" id="stop-btn" class="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white font-bold py-2.5 rounded-xl text-sm transition-all shadow-md" disabled> ⏸️ BERHENTI </button>
+         </div>
+         <button onclick="resetSimulation()" class="w-full bg-gradient-to-r from-slate-500 to-slate-600 hover:from-slate-600 hover:to-slate-700 text-white font-bold py-2 rounded-xl text-sm transition-all shadow-md"> 🔄 RESET </button>
+        </div>
+       </div>
+      </div>
+     </div>
+
+     <div class="space-y-6">
+      <div class="bg-white p-6 rounded-3xl shadow-xl border border-slate-200">
+       <h3 class="font-bold text-slate-700 mb-4 uppercase text-xs tracking-widest">📊 Data Pengukuran</h3>
+       <div class="grid grid-cols-2 gap-3">
+        <div class="bg-gradient-to-br from-blue-50 to-blue-100 p-3.5 rounded-2xl border border-blue-200">
+         <div class="text-[11px] coding-tracking-wider text-blue-600 font-bold mb-0.5">Waktu</div>
+         <div id="data-time" class="text-xl font-bold text-blue-800">0 s</div>
+        </div>
+        <div class="bg-gradient-to-br from-orange-50 to-orange-100 p-3.5 rounded-2xl border border-orange-200">
+         <div class="text-[11px] coding-tracking-wider text-orange-600 font-bold mb-0.5">Suhu</div>
+         <div id="data-temp" class="text-xl font-bold text-orange-800">25°C</div>
+        </div>
+        <div class="bg-gradient-to-br from-red-50 to-red-100 p-3.5 rounded-2xl border border-red-200">
+         <div class="text-[11px] coding-tracking-wider text-red-600 font-bold mb-0.5">Kalor (Q)</div>
+         <div id="data-heat" class="text-xl font-bold text-red-800">0 J</div>
+        </div>
+        <div class="bg-gradient-to-br from-purple-50 to-purple-100 p-3.5 rounded-2xl border border-purple-200">
+         <div class="text-[11px] coding-tracking-wider text-purple-600 font-bold mb-0.5">ΔT</div>
+         <div id="data-delta" class="text-xl font-bold text-purple-800">0°C</div>
+        </div>
+       </div>
+       
+       <div class="mt-4 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+        <div class="text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">📐 Persamaan Kalor</div>
+        <div class="text-xs font-semibold text-blue-600 mb-2 font-mono bg-blue-50 px-2.5 py-1 rounded-md inline-block">Q = m × c × ΔT</div>
+        <div id="formula-calc" class="text-[11px] text-slate-500 font-mono leading-relaxed">Pilih material dan mulai pemanasan untuk melihat kalkulasi real-time.</div>
+       </div>
+      </div>
+     </div>
+
+    </div>
+   </div>
+  </div>
+  
+  <script>
+        const materials = {
+            logam: { name: 'Logam (Aluminium)', c: 900, mass: 0.5, emoji: '🔩' },
+            air: { name: 'Air', c: 4200, mass: 1.0, emoji: '💧' },
+            minyak: { name: 'Minyak', c: 2000, mass: 0.8, emoji: '🧴' },
+            kayu: { name: 'Kayu', c: 1700, mass: 0.3, emoji: '🪵' },
+            pasir: { name: 'Pasir', c: 830, mass: 1.5, emoji: '⏳' },
+            kaca: { name: 'Kaca', c: 840, mass: 2.0, emoji: '💎' }
+        };
+
+        const powerLevels = {
+            rendah: 150,
+            sedang: 400,
+            tinggi: 800
+        };
+
+        let state = {
+            selectedMaterial: null,
+            selectedPower: 'sedang',
+            isHeating: false,
+            temperature: 25,
+            time: 0,
+            totalHeat: 0,
+            intervalId: null
+        };
+
+        const defaultConfig = {
+            main_title: 'Simulasi Suhu dan Kalor',
+            subtitle: 'Mempelajari Hubungan Energi Kalor terhadap Perubahan Suhu',
+            config_label: '⚙️ Konfigurasi',
+            material_label: 'Pilih Material',
+            intensity_label: 'Intensitas Api (Laju Q)',
+            background_color: '#f8fafc',
+            surface_color: '#ffffff',
+            text_color: '#1e293b',
+            primary_action_color: '#22c55e',
+            secondary_action_color: '#3b82f6',
+            font_family: 'Quicksand',
+            font_size: 16
+        };
+
+        async function onConfigChange(config) {
+            const customFont = config.font_family || defaultConfig.font_family;
+            const baseSize = config.font_size || defaultConfig.font_size;
+            const baseFontStack = 'sans-serif';
+
+            const backgroundColor = config.background_color || defaultConfig.background_color;
+            const surfaceColor = config.surface_color || defaultConfig.surface_color;
+            const textColor = config.text_color || defaultConfig.text_color;
+            const primaryActionColor = config.primary_action_color || defaultConfig.primary_action_color;
+            const secondaryActionColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+
+            document.body.style.background = `linear-gradient(to bottom right, ${backgroundColor}, ${backgroundColor}dd)`;
+            
+            const surfaces = document.querySelectorAll('.bg-white');
+            surfaces.forEach(el => el.style.backgroundColor = surfaceColor);
+
+            document.body.style.color = textColor;
+            const textElements = document.querySelectorAll('h1, h2, h3, p, label, button, div');
+            textElements.forEach(el => {
+                if (!el.classList.contains('bg-gradient-to-r') && !el.classList.contains('text-xl') && !el.classList.contains('text-2xl')) {
+                    el.style.color = textColor;
+                }
+            });
+
+            const startBtn = document.getElementById('start-btn');
+            if (startBtn) {
+                startBtn.style.background = `linear-gradient(to right, ${primaryActionColor}, ${primaryActionColor}dd)`;
+            }
+
+            const matButtons = document.querySelectorAll('.mat-btn, .pow-btn');
+            matButtons.forEach(btn => {
+                if (!btn.classList.contains('active-btn')) {
+                    btn.style.borderColor = secondaryActionColor;
+                }
+            });
+
+            document.getElementById('main-title').style.fontFamily = `${customFont}, ${baseFontStack}`;
+            document.getElementById('subtitle').style.fontFamily = `${customFont}, ${baseFontStack}`;
+            document.getElementById('config-label').style.fontFamily = `${customFont}, ${baseFontStack}`;
+            
+            document.getElementById('main-title').style.fontSize = `${baseSize * 2.5}px`;
+            document.getElementById('subtitle').style.fontSize = `${baseSize * 1.125}px`;
+            document.querySelectorAll('h2, h3').forEach(el => el.style.fontSize = `${baseSize}px`);
+            document.querySelectorAll('label').forEach(el => el.style.fontSize = `${baseSize * 0.75}px`);
+            document.querySelectorAll('button').forEach(el => el.style.fontSize = `${baseSize * 0.875}px`);
+
+            document.getElementById('main-title').textContent = config.main_title || defaultConfig.main_title;
+            document.getElementById('subtitle').textContent = config.subtitle || defaultConfig.subtitle;
+            document.getElementById('config-label').textContent = config.config_label || defaultConfig.config_label;
+            document.getElementById('material-label').textContent = config.material_label || defaultConfig.material_label;
+            document.getElementById('intensity-label').textContent = config.intensity_label || defaultConfig.intensity_label;
+        }
+
+        function renderMaterialObject() {
+            const svg = document.getElementById('dynamic-simulation-svg');
+            if (!svg || !state.selectedMaterial) return;
+
+            const factor = Math.min(1, Math.max(0, (state.temperature - 25) / 180));
+            let htmlContent = '';
+
+            switch(state.selectedMaterial) {
+                case 'air':
+                    htmlContent = `
+                        <path d="M 50 30 L 50 220 Q 50 240 70 240 L 150 240 Q 170 240 170 220 L 170 30 Z" fill="rgba(255, 255, 255, 0.2)" stroke="#64748b" stroke-width="3" />
+                        <ellipse cx="110" cy="30" rx="60" ry="8" fill="rgba(226, 232, 240, 0.4)" stroke="#64748b" stroke-width="2" />
+                        <path d="M 52 90 L 52 220 Q 52 238 70 238 L 150 238 Q 168 238 168 220 L 168 90 Z" fill="#60a5fa" opacity="0.65" class="object-transition" />
+                        <ellipse cx="110" cy="90" rx="58" ry="6" fill="#93c5fd" opacity="0.8" />
+                        <line x1="170" y1="80" x2="180" y2="80" stroke="#94a3b8" stroke-width="2" />
+                        <line x1="170" y1="130" x2="180" y2="130" stroke="#94a3b8" stroke-width="2" />
+                        <line x1="170" y1="180" x2="180" y2="180" stroke="#94a3b8" stroke-width="2" />
+                    `;
+                    break;
+                    
+                case 'minyak':
+                    htmlContent = `
+                        <path d="M 50 30 L 50 220 Q 50 240 70 240 L 150 240 Q 170 240 170 220 L 170 30 Z" fill="rgba(255, 255, 255, 0.2)" stroke="#64748b" stroke-width="3" />
+                        <ellipse cx="110" cy="30" rx="60" ry="8" fill="rgba(226, 232, 240, 0.4)" stroke="#64748b" stroke-width="2" />
+                        <path d="M 52 90 L 52 220 Q 52 238 70 238 L 150 238 Q 168 238 168 220 L 168 90 Z" fill="#fbbf24" opacity="0.7" class="object-transition" />
+                        <ellipse cx="110" cy="90" rx="58" ry="6" fill="#fcd34d" opacity="0.85" />
+                    `;
+                    break;
+
+                case 'logam':
+                    const rMetal = Math.round(156 + (factor * 99)); 
+                    const gMetal = Math.round(163 - (factor * 113));
+                    const bMetal = Math.round(175 - (factor * 125));
+                    htmlContent = `
+                        <rect x="60" y="130" width="100" height="108" rx="8" fill="rgb(${rMetal},${gMetal},${bMetal})" stroke="#475569" stroke-width="3" class="object-transition" />
+                        <polygon points="60,130 80,110 180,110 160,130" fill="rgb(${Math.round(rMetal*1.1)},${Math.round(gMetal*1.1)},${Math.round(bMetal*1.1)})" stroke="#475569" stroke-width="2" />
+                        <polygon points="160,130 180,110 180,218 160,238" fill="rgb(${Math.round(rMetal*0.8)},${Math.round(gMetal*0.8)},${Math.round(bMetal*0.8)})" stroke="#475569" stroke-width="2" />
+                    `;
+                    break;
+
+                case 'kayu':
+                    const rWood = Math.round(146 + (factor * 109));
+                    const gWood = Math.round(104 - (factor * 74));
+                    const bWood = Math.round(66 - (factor * 46));
+                    htmlContent = `
+                        <path d="M 65 120 L 65 236 C 65 242, 155 242, 155 236 L 155 120 Z" fill="rgb(${rWood},${gWood},${bWood})" stroke="#451a03" stroke-width="3" class="object-transition" />
+                        <line x1="90" y1="140" x2="90" y2="220" stroke="rgba(0,0,0,0.15)" stroke-width="2" />
+                        <line x1="125" y1="130" x2="125" y2="200" stroke="rgba(0,0,0,0.15)" stroke-width="2" />
+                        <ellipse cx="110" cy="120" rx="45" ry="12" fill="rgb(${Math.round(rWood*1.2)},${Math.round(gWood*1.2)},${Math.round(bWood*1.2)})" stroke="#451a03" stroke-width="2" />
+                        <ellipse cx="110" cy="120" rx="25" ry="6" fill="none" stroke="rgba(0,0,0,0.1)" stroke-width="1.5" />
+                    `;
+                    break;
+
+                case 'pasir':
+                    htmlContent = `
+                        <path d="M 40 210 C 40 250, 180 250, 180 210 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+                        <path d="M 45 214 Q 110 100, 175 214 Z" fill="#fcd34d" stroke="#d97706" stroke-width="2" class="object-transition" />
+                        <ellipse cx="110" cy="170" rx="30" ry="20" fill="#f59e0b" opacity="0.3" filter="blur(2px)"/>
+                    `;
+                    break;
+
+                case 'kaca':
+                    const rGlass = Math.round(207 + (factor * 48));
+                    const gGlass = Math.round(250 - (factor * 150));
+                    const bGlass = Math.round(254 - (factor * 154));
+                    htmlContent = `
+                        <polygon points="110,80 50,238 170,238" fill="rgba(${rGlass}, ${gGlass}, ${bGlass}, 0.5)" stroke="#0891b2" stroke-width="3" class="object-transition" />
+                        <line x1="110" y1="80" x2="110" y2="238" stroke="rgba(255,255,255,0.7)" stroke-width="2" />
+                        <polygon points="110,80 110,238 170,238" fill="rgba(255,255,255,0.2)" />
+                    `;
+                    break;
+            }
+
+            svg.innerHTML = htmlContent;
+        }
+
+        function selectMaterial(materialKey) {
+            state.selectedMaterial = materialKey;
+            
+            document.querySelectorAll('.mat-btn').forEach(btn => {
+                btn.classList.remove('active-btn');
+                btn.style.backgroundColor = '';
+                btn.style.color = '';
+                btn.style.borderColor = '';
+            });
+            
+            const activeBtn = document.getElementById(`btn-${materialKey}`);
+            if (activeBtn) {
+                activeBtn.classList.add('active-btn');
+                activeBtn.style.backgroundColor = '#2563eb';
+                activeBtn.style.color = 'white';
+                activeBtn.style.borderColor = '#1e40af';
+            }
+
+            const material = materials[materialKey];
+            document.getElementById('material-info').innerHTML = `
+                <p class="flex justify-between"><span class="font-semibold">Nama:</span> <span>${material.emoji} ${material.name}</span></p>
+                <p class="flex justify-between"><span class="font-semibold">Kalor Jenis (c):</span> <span>${material.c} J/kg°C</span></p>
+                <p class="flex justify-between"><span class="font-semibold">Massa (m):</span> <span>${material.mass} kg</span></p>
+            `;
+
+            document.getElementById('bubbles-container').innerHTML = '';
+            renderMaterialObject();
+            updateDisplay();
+        }
+
+        function setPower(level) {
+            state.selectedPower = level;
+            
+            document.querySelectorAll('.pow-btn').forEach(btn => {
+                btn.classList.remove('active-btn');
+                btn.style.backgroundColor = '';
+                btn.style.color = '';
+                btn.style.borderColor = '';
+            });
+            
+            const activeBtn = document.getElementById(`p-${level}`);
+            if (activeBtn) {
+                activeBtn.classList.add('active-btn');
+                activeBtn.style.backgroundColor = '#2563eb';
+                activeBtn.style.color = 'white';
+                activeBtn.style.borderColor = '#1e40af';
+            }
+
+            const flame = document.querySelector('#flame-container svg');
+            flame.classList.remove('flame-low', 'flame-medium', 'flame-high');
+            if (level === 'rendah') flame.classList.add('flame-low');
+            else if (level === 'sedang') flame.classList.add('flame-medium');
+            else flame.classList.add('flame-high');
+        }
+
+        function startHeating() {
+            if (!state.selectedMaterial) {
+                showStatus('⚠️ Pilih material terlebih dahulu!', 'bg-yellow-100 text-yellow-700');
+                return;
+            }
+
+            state.isHeating = true;
+            document.getElementById('start-btn').disabled = true;
+            document.getElementById('stop-btn').disabled = false;
+            document.getElementById('flame-container').style.opacity = '1';
+            
+            showStatus('🔥 Sedang memanaskan...', 'bg-red-100 text-red-700 heating-glow');
+
+            if (['air', 'minyak'].includes(state.selectedMaterial)) {
+                createBubbles();
+            } else if (state.selectedMaterial === 'kayu') {
+                createSmoke();
+            }
+
+            state.intervalId = setInterval(updateSimulation, 100);
+        }
+
+        function stopHeating() {
+            state.isHeating = false;
+            clearInterval(state.intervalId);
+            document.getElementById('start-btn').disabled = false;
+            document.getElementById('stop-btn').disabled = true;
+            document.getElementById('flame-container').style.opacity = '0';
+            document.getElementById('bubbles-container').innerHTML = '';
+            
+            showStatus('⏸️ Pemanasan dihentikan', 'bg-slate-100 text-slate-600');
+        }
+
+        function resetSimulation() {
+            stopHeating();
+            state.temperature = 25;
+            state.time = 0;
+            state.totalHeat = 0;
+            
+            renderMaterialObject();
+            updateDisplay();
+            showStatus('🔄 Simulasi direset', 'bg-slate-100 text-slate-600');
+        }
+
+        function updateSimulation() {
+            if (!state.isHeating) return;
+
+            const material = materials[state.selectedMaterial];
+            const power = powerLevels[state.selectedPower];
+            const dt = 0.1; 
+
+            const dQ = power * dt;
+            state.totalHeat += dQ;
+            state.time += dt;
+
+            const deltaT = state.totalHeat / (material.mass * material.c);
+            state.temperature = 25 + deltaT;
+
+            renderMaterialObject(); 
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const material = state.selectedMaterial ? materials[state.selectedMaterial] : null;
+            
+            document.getElementById('temp-display').textContent = `${Math.round(state.temperature)}°C`;
+            document.getElementById('data-temp').textContent = `${Math.round(state.temperature)}°C`;
+            
+            const mercuryHeight = Math.min(100, Math.max(10, ((state.temperature - 25) / 150) * 90 + 10));
+            document.getElementById('mercury').style.height = `${mercuryHeight}%`;
+            
+            document.getElementById('data-time').textContent = `${state.time.toFixed(1)} s`;
+            document.getElementById('data-heat').textContent = `${Math.round(state.totalHeat)} J`;
+            document.getElementById('data-delta').textContent = `${Math.round(state.temperature - 25)}°C`;
+
+            if (material) {
+                const power = powerLevels[state.selectedPower];
+                document.getElementById('formula-calc').innerHTML = `
+                    Q = ${material.mass} kg × ${material.c} J/kg°C × ${Math.round(state.temperature - 25)}°C<br>
+                    Q = ${Math.round(state.totalHeat)} J (Daya: ${power} J/s)
+                `;
+            }
+        }
+
+        function showStatus(message, classes) {
+            const indicator = document.getElementById('status-indicator');
+            indicator.textContent = message;
+            indicator.className = `inline-block px-4 py-2 rounded-full font-semibold text-xs ${classes}`;
+        }
+
+        function createBubbles() {
+            if (!state.isHeating || !['air', 'minyak'].includes(state.selectedMaterial)) return;
+
+            const container = document.getElementById('bubbles-container');
+            const bubble = document.createElement('div');
+            const size = Math.random() * 6 + 4;
+            const left = Math.random() * 80 + 60; 
+            
+            bubble.className = 'bubble absolute rounded-full bg-white opacity-70';
+            bubble.style.width = `${size}px`;
+            bubble.style.height = `${size}px`;
+            bubble.style.left = `${left}px`;
+            bubble.style.bottom = '20px';
+            
+            container.appendChild(bubble);
+            setTimeout(() => bubble.remove(), 1500);
+            
+            setTimeout(createBubbles, 250);
+        }
+
+        function createSmoke() {
+            if (!state.isHeating || state.selectedMaterial !== 'kayu') return;
+
+            const container = document.getElementById('bubbles-container');
+            const smoke = document.createElement('div');
+            const size = Math.random() * 12 + 8;
+            const left = Math.random() * 60 + 70;
+
+            smoke.className = 'smoke absolute rounded-full bg-slate-400 opacity-30 filter blur-sm';
+            smoke.style.width = `${size}px`;
+            smoke.style.height = `${size}px`;
+            smoke.style.left = `${left}px`;
+            smoke.style.bottom = '110px'; 
+
+            container.appendChild(smoke);
+            setTimeout(() => smoke.remove(), 2000);
+
+            setTimeout(createSmoke, 400);
+        }
+
+        selectMaterial('air');
+        setPower('sedang');
+
+        if (window.elementSdk) {
+            window.elementSdk.init({
+                defaultConfig,
+                onConfigChange,
+                mapToCapabilities: (config) => ({
+                    recolorables: [
+                        { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+                        { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+                        { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+                        { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+                        { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+                    ],
+                    borderables: [],
+                    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+                    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+                }),
+                mapToEditPanelValues: (config) => new Map([
+                    ['main_title', config.main_title || defaultConfig.main_title],
+                    ['subtitle', config.subtitle || defaultConfig.subtitle],
+                    ['config_label', config.config_label || defaultConfig.config_label],
+                    ['material_label', config.material_label || defaultConfig.material_label],
+                    ['intensity_label', config.intensity_label || defaultConfig.intensity_label]
+                ])
+            });
+        }
+  </script>
+ </body>
+</html>
